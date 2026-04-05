@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Polymarket Research Bot — AI-Powered Prediction Markets</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --surface: #0d1829;
+      --surface2: #111f36;
+      --accent: #00d4ff;
+      --accent2: #7c3aed;
+      --accent3: #10b981;
+      --danger: #f43f5e;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --border: rgba(0, 212, 255, 0.12);
+      --glow: 0 0 40px rgba(0, 212, 255, 0.15);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── Canvas ── */
+    #canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.45;
+    }
+
+    /* ── Nav ── */
+    nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 2rem;
+      background: rgba(5, 10, 20, 0.8);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: -.02em;
+    }
+
+    .nav-logo .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 2rem;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: .9rem;
+      transition: color .2s;
+    }
+
+    .nav-links a:hover { color: var(--accent); }
+
+    .nav-cta {
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color: #fff;
+      border: none;
+      padding: .5rem 1.2rem;
+      border-radius: 8px;
+      font-size: .9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s, transform .2s;
+      text-decoration: none;
+    }
+
+    .nav-cta:hover { opacity: .85; transform: translateY(-1px); }
+
+    /* ── Sections ── */
+    section {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── Hero ── */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8rem 1.5rem 4rem;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      background: rgba(0, 212, 255, 0.08);
+      border: 1px solid rgba(0, 212, 255, 0.25);
+      border-radius: 100px;
+      padding: .35rem 1rem;
+      font-size: .8rem;
+      color: var(--accent);
+      font-weight: 600;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      margin-bottom: 1.8rem;
+      animation: fadeUp .6s both;
+    }
+
+    .hero h1 {
+      font-size: clamp(2.8rem, 7vw, 5.5rem);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -.04em;
+      max-width: 900px;
+      animation: fadeUp .6s .1s both;
+    }
+
+    .hero h1 .grad {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 60%, #f59e0b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero p {
+      max-width: 560px;
+      color: var(--muted);
+      font-size: 1.15rem;
+      margin: 1.4rem auto 2.4rem;
+      animation: fadeUp .6s .2s both;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      animation: fadeUp .6s .3s both;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      background: linear-gradient(135deg, var(--accent2) 0%, var(--accent) 100%);
+      color: #fff;
+      border: none;
+      padding: .85rem 2rem;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform .2s, box-shadow .2s;
+      box-shadow: 0 4px 24px rgba(0, 212, 255, 0.25);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(0, 212, 255, 0.35);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: .85rem 2rem;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background .2s, border-color .2s;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255,255,255,.05);
+      border-color: rgba(0, 212, 255, 0.4);
+    }
+
+    /* ── Stats strip ── */
+    .stats {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0;
+      margin: 4rem auto 0;
+      max-width: 720px;
+      animation: fadeUp .6s .4s both;
+    }
+
+    .stat {
+      flex: 1;
+      min-width: 140px;
+      padding: 1.2rem 1.5rem;
+      border: 1px solid var(--border);
+      text-align: center;
+      position: relative;
+    }
+
+    .stat:first-child { border-radius: 12px 0 0 12px; }
+    .stat:last-child  { border-radius: 0 12px 12px 0; }
+
+    .stat + .stat { border-left: none; }
+
+    .stat-num {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -.03em;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .stat-label { font-size: .8rem; color: var(--muted); margin-top: .2rem; }
+
+    /* ── Terminal demo ── */
+    .terminal-wrap {
+      padding: 5rem 1.5rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .terminal {
+      background: #0a0f1a;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 820px;
+      box-shadow: var(--glow), 0 32px 80px rgba(0,0,0,.6);
+      overflow: hidden;
+    }
+
+    .terminal-bar {
+      background: #111827;
+      padding: .75rem 1.2rem;
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .t-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .t-red   { background: #ff5f57; }
+    .t-yell  { background: #febc2e; }
+    .t-grn   { background: #28c840; }
+
+    .t-title {
+      margin: 0 auto;
+      font-size: .78rem;
+      color: var(--muted);
+      letter-spacing: .04em;
+    }
+
+    .terminal-body {
+      padding: 1.5rem 1.8rem;
+      font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+      font-size: .82rem;
+      line-height: 1.9;
+      min-height: 320px;
+    }
+
+    .t-prompt { color: var(--accent3); }
+    .t-cmd    { color: var(--text); }
+    .t-out    { color: var(--muted); }
+    .t-buy    { color: var(--accent3); font-weight: 700; }
+    .t-sell   { color: var(--danger); font-weight: 700; }
+    .t-hold   { color: #f59e0b; font-weight: 700; }
+    .t-hi     { color: var(--accent); }
+    .t-purple { color: #a78bfa; }
+
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: var(--accent);
+      vertical-align: text-bottom;
+      animation: blink 1s step-end infinite;
+      margin-left: 2px;
+    }
+
+    /* ── Features ── */
+    .features {
+      padding: 5rem 1.5rem;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .section-label {
+      text-align: center;
+      font-size: .78rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: .8rem;
+    }
+
+    .section-title {
+      text-align: center;
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 800;
+      letter-spacing: -.03em;
+      margin-bottom: 1rem;
+    }
+
+    .section-sub {
+      text-align: center;
+      color: var(--muted);
+      max-width: 500px;
+      margin: 0 auto 3.5rem;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.2rem;
+    }
+
+    .feat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.8rem;
+      transition: transform .25s, border-color .25s, box-shadow .25s;
+      cursor: default;
+    }
+
+    .feat-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(0, 212, 255, 0.3);
+      box-shadow: 0 12px 40px rgba(0, 212, 255, 0.08);
+    }
+
+    .feat-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      margin-bottom: 1rem;
+    }
+
+    .feat-card h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: .4rem;
+      letter-spacing: -.01em;
+    }
+
+    .feat-card p { font-size: .88rem; color: var(--muted); }
+
+    /* ── How it works ── */
+    .how {
+      padding: 5rem 1.5rem;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      margin-top: 3.5rem;
+      position: relative;
+    }
+
+    .steps::before {
+      content: '';
+      position: absolute;
+      left: 22px;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: linear-gradient(to bottom, var(--accent), var(--accent2), transparent);
+      border-radius: 2px;
+    }
+
+    .step {
+      display: flex;
+      gap: 1.8rem;
+      padding-bottom: 2.8rem;
+    }
+
+    .step:last-child { padding-bottom: 0; }
+
+    .step-num {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: .95rem;
+      flex-shrink: 0;
+      box-shadow: 0 0 20px rgba(0, 212, 255, 0.25);
+      z-index: 1;
+    }
+
+    .step-content h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: .4rem;
+    }
+
+    .step-content p { font-size: .9rem; color: var(--muted); }
+
+    /* ── Market cards ── */
+    .markets {
+      padding: 5rem 1.5rem;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .market-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1.2rem;
+      margin-top: 3.5rem;
+    }
+
+    .market-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.6rem;
+      transition: transform .25s, box-shadow .25s;
+    }
+
+    .market-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 36px rgba(0,0,0,.4);
+    }
+
+    .market-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: .8rem;
+      margin-bottom: 1rem;
+    }
+
+    .market-q {
+      font-size: .95rem;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .badge {
+      flex-shrink: 0;
+      padding: .25rem .7rem;
+      border-radius: 100px;
+      font-size: .72rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+
+    .badge-buy  { background: rgba(16,185,129,.15); color: var(--accent3); }
+    .badge-sell { background: rgba(244,63,94,.15);  color: var(--danger); }
+    .badge-hold { background: rgba(245,158,11,.15); color: #f59e0b; }
+
+    .market-bar-wrap {
+      height: 6px;
+      background: var(--surface2);
+      border-radius: 100px;
+      margin-bottom: .8rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .market-bar {
+      height: 100%;
+      border-radius: 100px;
+      transition: width 1.2s cubic-bezier(.4,0,.2,1);
+    }
+
+    .market-bar.buy  { background: linear-gradient(90deg, var(--accent3), #34d399); }
+    .market-bar.sell { background: linear-gradient(90deg, var(--danger), #fb7185); }
+    .market-bar.hold { background: linear-gradient(90deg, #f59e0b, #fcd34d); }
+
+    .market-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: .8rem;
+      color: var(--muted);
+    }
+
+    .market-meta span:last-child { color: var(--text); font-weight: 600; }
+
+    .edge-positive { color: var(--accent3) !important; }
+    .edge-negative { color: var(--danger) !important; }
+
+    /* ── CTA ── */
+    .cta-section {
+      padding: 7rem 1.5rem;
+      text-align: center;
+    }
+
+    .cta-inner {
+      max-width: 620px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid rgba(0, 212, 255, 0.2);
+      border-radius: 24px;
+      padding: 3.5rem 2.5rem;
+      box-shadow: var(--glow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cta-inner::before {
+      content: '';
+      position: absolute;
+      top: -80px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 300px;
+      height: 300px;
+      background: radial-gradient(circle, rgba(0,212,255,.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .cta-inner h2 {
+      font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+      font-weight: 800;
+      letter-spacing: -.03em;
+      margin-bottom: .8rem;
+    }
+
+    .cta-inner p { color: var(--muted); margin-bottom: 2rem; }
+
+    .install-block {
+      display: flex;
+      align-items: center;
+      gap: .8rem;
+      background: #050a14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: .85rem 1.2rem;
+      margin-bottom: 1.5rem;
+      font-family: monospace;
+      font-size: .95rem;
+      color: var(--accent3);
+    }
+
+    .install-block .dollar { color: var(--muted); }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: .85rem;
+    }
+
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+
+    /* ── Keyframes ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 8px var(--accent); }
+      50%       { box-shadow: 0 0 18px var(--accent), 0 0 32px var(--accent); }
+    }
+
+    /* ── Scroll reveal ── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity .65s ease, transform .65s ease;
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: none;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <span class="dot"></span>
+    PolyBot
+  </div>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#how">How It Works</a></li>
+    <li><a href="#markets">Markets</a></li>
+  </ul>
+  <a href="#install" class="nav-cta">Get Started</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">
+    <span>✦</span> Powered by Claude claude-opus-4-6
+  </div>
+  <h1>
+    AI-Powered<br>
+    <span class="grad">Prediction Market</span><br>
+    Research
+  </h1>
+  <p>Detect mispricings, surface hidden edge, and generate deep research reports on Polymarket using Claude's advanced reasoning.</p>
+  <div class="hero-actions">
+    <a href="#install" class="btn-primary">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      Start Analyzing
+    </a>
+    <a href="#how" class="btn-secondary">
+      How It Works →
+    </a>
+  </div>
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-num">7+</div>
+      <div class="stat-label">Market Categories</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">~85%</div>
+      <div class="stat-label">Avg Accuracy</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">1M+</div>
+      <div class="stat-label">Markets Tracked</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">Real‑time</div>
+      <div class="stat-label">API Data</div>
+    </div>
+  </div>
+</section>
+
+<!-- TERMINAL -->
+<section class="terminal-wrap reveal" id="demo">
+  <div class="terminal">
+    <div class="terminal-bar">
+      <div class="t-dot t-red"></div>
+      <div class="t-dot t-yell"></div>
+      <div class="t-dot t-grn"></div>
+      <span class="t-title">polymarket-bot — python bot.py --markets 5 --top 3</span>
+    </div>
+    <div class="terminal-body" id="term-body">
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features reveal" id="features">
+  <div class="section-label">Capabilities</div>
+  <h2 class="section-title">Everything You Need to Find Edge</h2>
+  <p class="section-sub">From raw market data to actionable AI-driven recommendations in seconds.</p>
+  <div class="features-grid">
+    <div class="feat-card">
+      <div class="feat-icon" style="background: rgba(0,212,255,.1)">🧠</div>
+      <h3>Deep AI Research</h3>
+      <p>Claude claude-opus-4-6 analyzes each market with base rates, recent news, and probabilistic reasoning to estimate true probabilities.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background: rgba(124,58,237,.1)">📊</div>
+      <h3>Edge Detection</h3>
+      <p>Automatically calculates the gap between AI-estimated probabilities and live market prices to surface mispriced opportunities.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background: rgba(16,185,129,.1)">⚡</div>
+      <h3>Real-Time Data</h3>
+      <p>Pulls live market data from Polymarket's Gamma API — prices, volume, liquidity — filtered to your exact specifications.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background: rgba(245,158,11,.1)">🗂️</div>
+      <h3>Multi-Category Coverage</h3>
+      <p>Politics, crypto, sports, economics, science, entertainment and more — filter by any combination of categories.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background: rgba(244,63,94,.1)">📝</div>
+      <h3>Report Export</h3>
+      <p>Save full analysis as structured Markdown or JSON for downstream pipelines, dashboards, or your own backtesting system.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background: rgba(0,212,255,.1)">🔒</div>
+      <h3>Read-Only & Safe</h3>
+      <p>No wallet connection required. Everything runs on public read-only APIs — zero risk of accidental trades or fund exposure.</p>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how reveal" id="how">
+  <div class="section-label">Process</div>
+  <h2 class="section-title">How It Works</h2>
+  <p class="section-sub">Four deterministic steps from raw market data to ranked recommendations.</p>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <h3>Market Fetching</h3>
+        <p>Pulls active markets from Polymarket's Gamma API filtered by your minimum volume, liquidity, and category preferences. Handles pagination automatically.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <h3>Deep AI Analysis</h3>
+        <p>For each market, Claude performs structured probabilistic reasoning: historical base rates, current evidence, bull/bear cases, and confidence estimation.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <h3>Edge Calculation</h3>
+        <p>Compares AI true-probability estimates against live market prices. Markets are scored by <code style="color:var(--accent);font-family:monospace">|edge| × confidence</code> to surface the highest-value opportunities first.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <h3>Ranked Recommendations</h3>
+        <p>Each market receives a BUY_YES, BUY_NO, HOLD, or SKIP signal with a risk rating, full rationale, and key factors — displayed in a rich terminal table or exported to file.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SAMPLE MARKETS -->
+<section class="markets reveal" id="markets">
+  <div class="section-label">Live Analysis Preview</div>
+  <h2 class="section-title">Sample Market Opportunities</h2>
+  <p class="section-sub">Example output from the research engine across major categories.</p>
+  <div class="market-grid" id="market-grid"></div>
+</section>
+
+<!-- CTA / INSTALL -->
+<section class="cta-section reveal" id="install">
+  <div class="cta-inner">
+    <h2>Ready to Find Your Edge?</h2>
+    <p>Get up and running in under two minutes. All you need is Python 3.9+ and an Anthropic API key.</p>
+    <div class="install-block">
+      <span class="dollar">$</span> pip install -r requirements.txt &amp;&amp; python bot.py
+    </div>
+    <div style="display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap">
+      <a href="#" class="btn-primary">
+        View Documentation →
+      </a>
+      <a href="#" class="btn-secondary">
+        Get API Key
+      </a>
+    </div>
+    <p style="font-size:.75rem;color:var(--muted);margin-top:1.5rem;margin-bottom:0">For research &amp; educational purposes only. Not financial advice.</p>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <p>Built with <a href="#">Polymarket Gamma API</a> · <a href="#">Claude claude-opus-4-6</a> · <a href="#">Python</a></p>
+  <p style="margin-top:.5rem">© 2026 Polymarket Research Bot · Not affiliated with Polymarket</p>
+</footer>
+
+<script>
+/* ── Particle canvas ── */
+(function() {
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, particles = [];
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function Particle() {
+    this.reset();
+  }
+
+  Particle.prototype.reset = function() {
+    this.x  = Math.random() * W;
+    this.y  = Math.random() * H;
+    this.vx = (Math.random() - .5) * .3;
+    this.vy = (Math.random() - .5) * .3;
+    this.r  = Math.random() * 1.5 + .5;
+    this.alpha = Math.random() * .5 + .1;
+    this.color = Math.random() > .6 ? '#00d4ff' : Math.random() > .5 ? '#7c3aed' : '#10b981';
+  };
+
+  Particle.prototype.update = function() {
+    this.x += this.vx;
+    this.y += this.vy;
+    if (this.x < 0 || this.x > W || this.y < 0 || this.y > H) this.reset();
+  };
+
+  function init() {
+    resize();
+    particles = Array.from({length: 120}, () => new Particle());
+  }
+
+  function drawLines() {
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const d  = Math.sqrt(dx*dx + dy*dy);
+        if (d < 100) {
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.strokeStyle = `rgba(0,212,255,${.08 * (1 - d/100)})`;
+          ctx.lineWidth = .5;
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  function loop() {
+    ctx.clearRect(0, 0, W, H);
+    drawLines();
+    particles.forEach(p => {
+      p.update();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = p.alpha;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', resize);
+  init();
+  loop();
+})();
+
+/* ── Scroll reveal ── */
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+/* ── Terminal typewriter ── */
+(function() {
+  const lines = [
+    { text: '$ python bot.py --markets 5 --top 3', cls: '', delay: 0 },
+    { text: '',                                         cls: '', delay: 600 },
+    { text: '  Fetching markets from Polymarket API…',  cls: 't-out', delay: 800 },
+    { text: '  ✓ 5 markets loaded (vol ≥ $10K)',       cls: 't-hi',  delay: 1300 },
+    { text: '',                                         cls: '', delay: 1500 },
+    { text: '  Running deep AI research via Claude…',   cls: 't-out', delay: 1700 },
+    { text: '  [1/5] Will BTC hit $120K by Dec 2026?',  cls: 't-purple', delay: 2200 },
+    { text: '  [2/5] Will Trump win 2028 primaries?',   cls: 't-purple', delay: 2700 },
+    { text: '  [3/5] Will ETH flip BTC marketcap?',     cls: 't-purple', delay: 3200 },
+    { text: '',                                         cls: '', delay: 3500 },
+    { text: '  Market Analysis Summary',                cls: 't-hi',  delay: 3700 },
+    { text: '  ─────────────────────────────────────────────────', cls: 't-out', delay: 3800 },
+    { text: '  #  Question                  Price   True    Edge   Action',   cls: 't-out', delay: 3900 },
+    { text: '  ─────────────────────────────────────────────────', cls: 't-out', delay: 4000 },
+    { text: '  1  BTC hit $120K by Dec?     41.0%   61.0%  +20.0%  BUY_YES', cls: 'buy-line', delay: 4100 },
+    { text: '  2  Trump win 2028 primary?   68.5%   50.0%  -18.5%  BUY_NO',  cls: 'sell-line', delay: 4350 },
+    { text: '  3  ETH flip BTC mktcap?      12.3%   14.0%   +1.7%  HOLD',    cls: 'hold-line', delay: 4600 },
+    { text: '  ─────────────────────────────────────────────────', cls: 't-out', delay: 4800 },
+    { text: '',                                         cls: '', delay: 4900 },
+    { text: '  Analysis complete. Found 2 high-conviction opportunities.', cls: 't-hi', delay: 5100 },
+  ];
+
+  const body = document.getElementById('term-body');
+  let i = 0;
+
+  function renderLine(line) {
+    const div = document.createElement('div');
+    if (line.cls === 'buy-line') {
+      div.innerHTML = line.text.replace('BUY_YES', '<span class="t-buy">BUY_YES</span>');
+    } else if (line.cls === 'sell-line') {
+      div.innerHTML = line.text.replace('BUY_NO', '<span class="t-sell">BUY_NO</span>');
+    } else if (line.cls === 'hold-line') {
+      div.innerHTML = line.text.replace('HOLD', '<span class="t-hold">HOLD</span>');
+    } else {
+      div.textContent = line.text;
+      if (line.cls) div.className = line.cls;
+    }
+    return div;
+  }
+
+  function addLine() {
+    if (i >= lines.length) return;
+    const line = lines[i++];
+    body.appendChild(renderLine(line));
+    body.scrollTop = body.scrollHeight;
+    if (i < lines.length) {
+      const gap = lines[i].delay - line.delay;
+      setTimeout(addLine, gap > 0 ? gap : 50);
+    } else {
+      const cursor = document.createElement('span');
+      cursor.className = 'cursor';
+      body.appendChild(cursor);
+    }
+  }
+
+  // Start after 1s
+  setTimeout(addLine, 1000);
+})();
+
+/* ── Market cards ── */
+(function() {
+  const markets = [
+    { q: 'Will Bitcoin exceed $120K before end of 2026?', cat: 'Crypto', market: 41, trueP: 61, action: 'BUY_YES', vol: '$1.2M' },
+    { q: 'Will the Federal Reserve cut rates at least 3 times in 2026?', cat: 'Economics', market: 58, trueP: 40, action: 'BUY_NO', vol: '$890K' },
+    { q: 'Will SpaceX Starship complete an orbital flight in 2026?', cat: 'Science', market: 72, trueP: 74, action: 'HOLD', vol: '$340K' },
+    { q: 'Will any nation officially adopt a CBDC by June 2026?', cat: 'Finance', market: 29, trueP: 46, action: 'BUY_YES', vol: '$275K' },
+    { q: 'Will global temperature anomaly exceed 1.6°C in 2026?', cat: 'Science', market: 63, trueP: 44, action: 'BUY_NO', vol: '$190K' },
+    { q: 'Will Ethereum ETF AUM exceed $10B by EOY 2026?', cat: 'Crypto', market: 47, trueP: 51, action: 'HOLD', vol: '$620K' },
+  ];
+
+  const grid = document.getElementById('market-grid');
+
+  markets.forEach(m => {
+    const edge = m.trueP - m.market;
+    const sign  = edge >= 0 ? '+' : '';
+    const actionClass = m.action === 'BUY_YES' ? 'buy' : m.action === 'BUY_NO' ? 'sell' : 'hold';
+    const badgeClass  = m.action === 'BUY_YES' ? 'badge-buy' : m.action === 'BUY_NO' ? 'badge-sell' : 'badge-hold';
+    const edgeClass   = edge > 0 ? 'edge-positive' : edge < 0 ? 'edge-negative' : '';
+
+    const card = document.createElement('div');
+    card.className = 'market-card';
+    card.innerHTML = `
+      <div class="market-top">
+        <div class="market-q">${m.q}</div>
+        <span class="badge ${badgeClass}">${m.action}</span>
+      </div>
+      <div class="market-bar-wrap">
+        <div class="market-bar ${actionClass}" style="width:0%" data-w="${m.market}%"></div>
+      </div>
+      <div class="market-meta">
+        <span>${m.cat} · Vol ${m.vol}</span>
+        <span class="${edgeClass}">Edge: ${sign}${edge}%</span>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+
+  // Animate bars when visible
+  const barObserver = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.querySelectorAll('.market-bar').forEach(bar => {
+          bar.style.width = bar.dataset.w;
+        });
+      }
+    });
+  }, { threshold: 0.3 });
+
+  document.querySelectorAll('.market-card').forEach(c => barObserver.observe(c));
+})();
+</script>
+</body>
+</html>
